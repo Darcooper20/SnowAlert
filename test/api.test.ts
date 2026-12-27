@@ -158,6 +158,10 @@ describe("mountain list", () => {
     expect(body.routing).toBe("failed");
     expect(body.mountains[0]).toMatchObject({ id: "near", drive: null, miles: 42 });
   });
+  it("does not lose a pass picked while the list is loading", async () => {
+    await Promise.all([call("GET", HOME), call("POST", "/settings", { passId: "ikon-base" }), call("GET", HOME)]);
+    expect((await call("GET", "/state")).body.settings).toMatchObject({ passId: "ikon-base", alertPlace: { source: "phone" } });
+  });
   it("rejects a bad location", async () => {
     for (const q of ["", "?lat=99&lon=0", "?lat=x&lon=0"]) expect((await call("GET", `/near${q}`)).status).toBe(400);
   });

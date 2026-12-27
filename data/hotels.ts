@@ -65,7 +65,7 @@ export const CARDS: { id: string; name: string; benefits: CardBenefit[] }[] = [
       { program: "hilton", text: "Hilton Gold status, if enrolled", source: AMEX },
       { program: "marriott", text: "Marriott Gold Elite status, if enrolled", source: AMEX },
       {
-        text: "Up to $300 back twice a year on prepaid Fine Hotels + Resorts and The Hotel Collection stays. Check the minimum stay before booking.",
+        text: "Up to $300 back twice a year on prepaid Fine Hotels + Resorts and The Hotel Collection stays (check the minimum stay)",
         portal: { name: "Amex Travel", url: "https://www.americanexpress.com/en-us/travel/platinum-card-hotel-programs/" },
         source: "https://www.americanexpress.com/en-us/travel/benefits/lodging-credit/",
       },

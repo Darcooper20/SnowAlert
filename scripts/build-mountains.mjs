@@ -1,0 +1,47 @@
+// Builds data/mountains.json: operating downhill areas in the US and Canada, from OpenSkiData (ODbL).
+import { PASSES } from "../data/passes.ts";
+import { cached, saveRows } from "./lib.mjs";
+
+const { features } = await cached("ski_areas.geojson", () => fetch("https://tiles.openskimap.org/geojson/ski_areas.geojson"));
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\bmt\b\.?/g, "mount").replace(/[^a-z0-9]+/g, " ").trim();
+
+function center(g) {
+  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
+  const walk = (c) => {
+    if (typeof c[0] !== "number") return c.forEach(walk);
+    w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]);
+  };
+  g.type === "GeometryCollection" ? g.geometries.forEach((x) => walk(x.coordinates)) : walk(g.coordinates);
+  return { lat: +((s + n) / 2).toFixed(4), lon: +((w + e) / 2).toFixed(4) };
+}
+
+const resorts = PASSES.find((p) => p.id === "ikon-base").rules.resorts;
+const chart = new Map(); // what OpenSkiData itself says is on Ikon Base, to compare with Ikon's own list
+const mountains = features.flatMap(({ geometry, properties: p }) => {
+  const place = p.places?.find((x) => ["US", "CA"].includes(x.iso3166_1Alpha2));
+  if (!place || !p.name || p.status !== "operating" || !p.activities.includes("downhill")) return [];
+  const source = [...p.sources].sort((a, b) => (b.type === "openstreetmap") - (a.type === "openstreetmap") || a.id.localeCompare(b.id))[0];
+  const region = place.iso3166_2 ?? place.iso3166_1Alpha2;
+  const resort = resorts.find((r) => r.region === region && r.match.some((m) => norm(m) === norm(p.name)));
+  const m = {
+    id: `${source.type === "openstreetmap" ? "osm" : source.type}-${source.id.replace(/\W+/g, "-")}`,
+    name: p.name, region, ...center(geometry),
+    base: p.statistics?.minElevation ? Math.round(p.statistics.minElevation) : null,
+    summit: p.statistics?.maxElevation ? Math.round(p.statistics.maxElevation) : null,
+    url: p.websites?.find((u) => /^https?:\/\//.test(u)) ?? null,
+    ...(resort && { resort: resort.key }),
+  };
+  const listed = p.skiPasses?.find((x) => x.passID === "ikon-base");
+  if (listed) chart.set(m.id, listed.access);
+  return [m];
+}).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+if (new Set(mountains.map((m) => m.id)).size !== mountains.length) throw new Error("Duplicate mountain ids");
+saveRows("data/mountains.json", mountains);
+
+console.log(`${mountains.length} mountains, ${mountains.filter((m) => m.resort).length} matched to Ikon Base`);
+const missing = resorts.filter((r) => !mountains.some((m) => m.resort === r.key));
+if (missing.length) console.log("Ikon Base resorts with no mountain:", missing.map((r) => `${r.name} (${r.region})`).join(", "));
+for (const m of mountains) {
+  if (Boolean(m.resort) !== chart.has(m.id)) console.log(`Check: ${m.name} (${m.region}) ${m.resort ? "is on our list, not on OpenSkiData's" : `is on OpenSkiData's list (${chart.get(m.id)}), not ours`}`);
+}

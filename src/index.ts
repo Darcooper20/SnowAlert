@@ -4,7 +4,7 @@ import mountainData from "../data/mountains.json";
 import { PASSES } from "../data/passes";
 import { checkSnow, type CheckStatus } from "./alerts";
 import { sameText, sessionValid, sha256, signSession } from "./crypto";
-import { getSettings, getWallet, kvGet, kvSet, nowSec, saveBalance } from "./db";
+import { getSettings, getWallet, kvDelete, kvGet, kvSet, nowSec, saveBalance } from "./db";
 import { BATCH, FRESH, readForecasts, refreshForecasts } from "./forecast";
 import { gmailCallback, gmailDisconnect, gmailReady, gmailStart, gmailStatus, scanNext, scanProgram } from "./gmail";
 import { hotelsNear, programMatches } from "./hotels";
@@ -97,11 +97,10 @@ async function state(env: Env) {
 async function near(env: Env, q: URLSearchParams) {
   const now = nowSec();
   const from = point(q.get("lat"), q.get("lon"));
-  let s = await getSettings(env);
-  const place = (source: Place["source"]): Place => ({ ...from, label: (q.get("label") ?? "").slice(0, 80) || "Phone location", source, at: now });
+  const s = await getSettings(env);
   // A place chosen for alerts stays until the owner changes it; otherwise alerts follow the phone.
   if (q.get("source") === "phone" && s.alertPlace?.source !== "place") {
-    await kvSet(env, "settings", (s = { ...s, alertPlace: place("phone") }));
+    await kvSet(env, "alertPlace", { ...from, label: "Phone location", source: "phone", at: now } satisfies Place);
   }
   const { inRange, next, routing } = await findNearby(env, from, s.maxHours, MOUNTAINS, now);
   const ids = inRange.map((n) => n.mountain.id);
@@ -154,10 +153,11 @@ async function saveSettings(env: Env, body: unknown): Promise<void> {
   const old = await getSettings(env);
   const next = cleanSettings(old, body);
   const raw = (body as { alertPlace?: unknown }).alertPlace;
-  if (raw === null) next.alertPlace = null;
+  if (raw === null) await kvDelete(env, "alertPlace");
   else if (raw && typeof raw === "object") {
     const p = raw as Partial<Place>;
-    next.alertPlace = { ...point(p.lat, p.lon), label: String(p.label ?? "").slice(0, 80), source: p.source === "place" ? "place" : "phone", at: nowSec() };
+    const place: Place = { ...point(p.lat, p.lon), label: String(p.label ?? "").slice(0, 80), source: p.source === "place" ? "place" : "phone", at: nowSec() };
+    await kvSet(env, "alertPlace", place);
   }
   await kvSet(env, "settings", next);
   if (next.thresholdIn > old.thresholdIn) {

@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from "./settings";
-import type { Balance, Env, Settings } from "./types";
+import type { Balance, Env, Place, Settings } from "./types";
 
 export const nowSec = () => Math.floor(Date.now() / 1000);
 
@@ -14,10 +14,11 @@ export async function kvDelete(env: Env, key: string): Promise<void> {
   await env.DB.prepare("DELETE FROM kv WHERE key = ?").bind(key).run();
 }
 
-export const getSettings = async (env: Env): Promise<Settings> => ({
-  ...DEFAULT_SETTINGS,
-  ...(await kvGet<Partial<Settings>>(env, "settings")),
-});
+/** The alert place has its own record: opening the list saves it, and must not undo a settings change made meanwhile. */
+export async function getSettings(env: Env): Promise<Settings> {
+  const [saved, alertPlace] = await Promise.all([kvGet<Partial<Settings>>(env, "settings"), kvGet<Place>(env, "alertPlace")]);
+  return { ...DEFAULT_SETTINGS, ...saved, alertPlace };
+}
 
 export async function getWallet(env: Env): Promise<Balance[]> {
   const { results } = await env.DB.prepare("SELECT data FROM wallet").all<{ data: string }>();
