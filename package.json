@@ -6,13 +6,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "wrangler d1 migrations apply snowalert --local && wrangler dev --test-scheduled",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --test-scheduled",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
     "secrets": "node scripts/make-secrets.mjs",
     "data:mountains": "NODE_USE_ENV_PROXY=1 node scripts/build-mountains.mjs",
     "data:hotels": "python3 scripts/fetch-hotels.py && node scripts/build-hotels.mjs",
-    "deploy": "npm run check && wrangler d1 migrations apply snowalert --remote && wrangler deploy"
+    "deploy": "npm run check && wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0"

@@ -13,10 +13,10 @@ You need a computer with [Node.js 22 or newer](https://nodejs.org/). Everything 
    cd SnowAlert
    npm install
    npx wrangler login
-   npx wrangler d1 create snowalert --binding DB --update-config
    ```
    Wrangler asks you to create a free [Cloudflare](https://dash.cloudflare.com/sign-up) account if you have none.
-   If `wrangler.jsonc` now lists two `DB` databases, delete the one without a `database_id`.
+   `wrangler.jsonc` points at the owner's database. For your own copy, run `npx wrangler d1 create snowalert-us --location enam`
+   (`enam` is eastern North America) and put the ID it prints there as `database_id`. The ID is not a secret.
 2. **Publish it.** Run `npm run deploy`. It prints your address, like `https://snowalert.YOUR-NAME.workers.dev`.
    Signing in will not work until step 5.
 3. **Make your keys.** Run `npm run secrets -- https://snowalert.YOUR-NAME.workers.dev` with your own address.
@@ -26,7 +26,10 @@ You need a computer with [Node.js 22 or newer](https://nodejs.org/). Everything 
      Without it the app shows straight-line miles.
    - **Gmail (optional):** see below.
 5. **Upload the keys.** Run `npx wrangler secret bulk .dev.vars`. Keep `.dev.vars` private. Git ignores it.
-6. **On your iPhone** (iOS 16.4 or newer), open your address in Safari, tap Share, then **Add to Home Screen**.
+6. **On your phone**, open your address and add it to the Home Screen.
+   - Android: in Chrome, open the menu, then **Add to Home screen** or **Install app**.
+   - iPhone (iOS 16.4 or newer): in Safari, tap Share, then **Add to Home Screen**.
+
    Open SnowAlert from the Home Screen, sign in, pick your pass in Settings, tap **Turn on alerts on this phone**, then **Send a test alert**.
    Then open Mountains once, so alerts know where you are.
 
@@ -36,15 +39,11 @@ Once this is set, every change pushed to GitHub is tested and published by Cloud
 The app checks when you open it, once an hour while open, and when you tap **Check for updates** in Settings, then switches by itself.
 Your settings, wallet and alerts are kept.
 
-1. Save the database ID that step 1 above added. It is not a secret:
-   ```
-   git commit -am "Add database ID" && git pull --rebase && git push
-   ```
-2. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **snowalert**, then **Settings**, **Builds**, **Connect**.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **snowalert**, then **Settings**, **Builds**, **Connect**.
    Pick this repository and its default branch, and set the deploy command to `npm run deploy`. Leave the build command empty.
-3. Cloudflare makes an access token for this, but it cannot change databases. In **My Profile**, **API Tokens**, edit that token
+2. Cloudflare makes an access token for this, but it cannot change databases. In **My Profile**, **API Tokens**, edit that token
    and add **Account, D1, Edit**.
-4. Push any change, or retry the build, and check that it passes under **Deployments**.
+3. Push any change, or retry the build, and check that it passes under **Deployments**.
 
 The free plan includes [3,000 build minutes a month](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
 

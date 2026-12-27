@@ -4,8 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
-  // The database is created on first deploy; see README.
-  "d1_databases": [{ "binding": "DB", "database_name": "snowalert", "migrations_dir": "migrations" }],
+  // The ID is not a secret. To run your own copy, create a database and put its name and ID here.
+  "d1_databases": [{ "binding": "DB", "database_name": "snowalert-us", "database_id": "f3162ac7-7d1b-4d25-b1ee-c6e18b8ade57", "migrations_dir": "migrations" }],
   // :07 checks snow (each forecast refreshes about every 6 hours); :37 checks one Gmail sender.
   "triggers": { "crons": ["7 * * * *", "37 * * * *"] },
   // Lets the app notice that a newer version was published.
