@@ -1,6 +1,6 @@
 # SnowAlert design
 
-Status: draft, awaiting owner approval. Nothing is built yet.
+Status: approved by the owner on 2026-12-27 with one change: alerts at any hour. Nothing is built yet.
 
 ## Intent
 
@@ -112,7 +112,7 @@ If routing fails, show the straight-line distance labeled as such; never present
   below the threshold, and alert again only if it recovers to the threshold plus 1 inch.
 - Storms overlapping a previously alerted storm at the same mountain count as the same storm.
 - If a storm falls on a blackout day, still alert and say so.
-- Quiet hours are 10 PM to 7 AM local time; hold the alert until 7 AM.
+- Send alerts 24/7, as soon as a check finds one. There are no quiet hours (owner's decision).
 
 ### Points from Gmail
 
