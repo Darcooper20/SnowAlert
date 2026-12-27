@@ -26,7 +26,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: npm ci
-      - run: pip install --only-binary :all: pyarrow==27.0.0
+      - run: "pip install --only-binary :all: pyarrow==27.0.0"
       - run: npm run data:mountains
       - run: npm run data:hotels
       - run: node scripts/check-data.mjs
