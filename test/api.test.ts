@@ -86,7 +86,7 @@ beforeAll(async () => {
   const raw = Buffer.from(await webcrypto.subtle.exportKey("raw", key.publicKey)).toString("base64url");
   const hash = Buffer.from(await webcrypto.subtle.digest("SHA-256", Buffer.from("open sesame"))).toString("base64url");
   env = {
-    DB: platform.env.DB,
+    DB: platform.env.DB, VERSION: { id: "v1", tag: "", timestamp: "2027-01-01T00:00:00Z" },
     PASSPHRASE_HASH: hash, SESSION_SECRET: "test", TOKEN_KEY: "A".repeat(43), ORS_KEY: "k", GOOGLE_CLIENT_ID: "c", GOOGLE_CLIENT_SECRET: "s",
     VAPID_PUBLIC_KEY: raw, VAPID_PRIVATE_KEY: jwk.d!, VAPID_SUBJECT: "https://snow.test",
   };
@@ -116,7 +116,7 @@ describe("access", () => {
   it("gives no data without a valid session", async () => {
     for (const bad of ["", "__Host-session=9999999999.forged"]) {
       cookie = bad;
-      for (const [m, p] of [["GET", "/state"], ["GET", HOME], ["GET", "/mountain/near"], ["GET", "/search?q=near"], ["POST", "/wallet"], ["POST", "/push/test"], ["POST", "/gmail/start"]] as const) {
+      for (const [m, p] of [["GET", "/state"], ["GET", "/version"], ["GET", HOME], ["GET", "/mountain/near"], ["GET", "/search?q=near"], ["POST", "/wallet"], ["POST", "/push/test"], ["POST", "/gmail/start"]] as const) {
         expect((await call(m, p, m === "POST" ? {} : undefined)).status, `${m} ${p}`).toBe(401);
       }
     }

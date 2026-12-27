@@ -209,5 +209,7 @@ program search links alone and tell the owner.
   For alerts, the server falls back to the [National Weather Service](https://www.weather.gov/documentation/services-web-api):
   US only, snow amounts about 3 days ahead. It can start an alert, but only change or cancel one it started.
 - **openrouteservice moved.** Its old address shut down in November 2026; the app uses `api.heigit.org`.
+- **Updates itself.** Cloudflare tests and publishes each push. The open app compares its version with the server's and reloads,
+  but never while something is being typed.
 - **No Bilt parser.** No Bilt email seen states a balance, so it is entered by hand.
 - **Raising the alert threshold sends no "no longer expected" message.** The storm did not change; the setting did.

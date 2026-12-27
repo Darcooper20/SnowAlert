@@ -1,5 +1,6 @@
 export interface Env {
   DB: D1Database;
+  VERSION: WorkerVersionMetadata;
   PASSPHRASE_HASH: string;
   SESSION_SECRET: string;
   TOKEN_KEY: string;

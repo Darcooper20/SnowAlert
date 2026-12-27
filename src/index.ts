@@ -84,6 +84,7 @@ async function state(env: Env) {
   }
   return {
     settings, wallet, gmail, devices,
+    version: { id: env.VERSION.id, at: env.VERSION.timestamp },
     singleMountain: settings.singleMountainId ? (byId.get(settings.singleMountainId)?.name ?? null) : null,
     forecastWarning: (check?.failures ?? 0) >= 2 ? { lastOk: check!.lastOk } : null,
     vapidPublicKey: env.VAPID_PUBLIC_KEY,
@@ -206,6 +207,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const body = req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
   if (route.startsWith("GET /mountain/")) return json(await mountainPage(env, decodeURIComponent(url.pathname.slice(14)), url.searchParams));
   switch (route) {
+    case "GET /version": return json({ id: env.VERSION.id });
     case "GET /state": return json(await state(env));
     case "GET /near": return json(await near(env, url.searchParams));
     case "POST /forecasts": {

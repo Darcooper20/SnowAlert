@@ -8,5 +8,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "snowalert", "migrations_dir": "migrations" }],
   // :07 checks snow (each forecast refreshes about every 6 hours); :37 checks one Gmail sender.
   "triggers": { "crons": ["7 * * * *", "37 * * * *"] },
+  // Lets the app notice that a newer version was published.
+  "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true }
 }

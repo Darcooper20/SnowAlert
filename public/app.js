@@ -289,6 +289,10 @@ async function settingsScreen() {
     <div class="row">${!g.connected || g.needsReconnect ? `<button class="main" data-act="gmail-on" ${g.available ? "" : "disabled"}>Connect Gmail</button>` : ""}${g.connected ? '<button data-act="gmail-off">Disconnect Gmail</button>' : ""}</div>
     ${g.available ? "" : '<p class="soft">Needs the one-time Google setup in the README.</p>'}
 
+    <h2>App version</h2>
+    <p>Updates itself when you open it.${Date.parse(app.version.at) ? ` This version is from ${timed(Date.parse(app.version.at) / 1000)}.` : ""}</p>
+    <button data-act="update">Check for updates</button>
+
     <h2>About the data</h2>
     <p class="soft">Mountains: ${link("https://openskidata.org/", "OpenSkiData")} / ${link("https://openskimap.org/", "OpenSkiMap.org")}, © ${link("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")} (ODbL), Skimap.org, Who's On First, © Mapterhorn. Hotels: ${link("https://docs.overturemaps.org/attribution/", "Overture Maps Foundation")}. Drive times: © ${link("https://openrouteservice.org/", "openrouteservice.org by HeiGIT")}. Forecasts and place search: ${link("https://open-meteo.com/", "Open-Meteo.com")} (CC BY 4.0), with the ${link("https://www.weather.gov/", "National Weather Service")} as backup.</p>
     <button data-act="logout">Sign out</button>`;
@@ -328,6 +332,7 @@ const actions = {
   "gmail-on": async () => (location.href = (await api("/gmail/start", {})).url),
   "gmail-off": async () => { await save("/gmail/disconnect", {}, "Gmail disconnected"); render(); },
   "push-on": async () => { await pushOn(); render(); },
+  "update": async () => { toast((await checkVersion()) ? "Updating" : "You have the latest version"); },
   "push-test": async () => { await api("/push/test", {}); toast("Test alert sent"); },
   "alerts-phone": async () => {
     await save("/settings", { alertPlace: null });
@@ -417,6 +422,26 @@ document.addEventListener("change", (e) => {
   });
 });
 
+// ---- Updates
+
+let loadedVersion = null; // what this page started with; app.version moves on with every save
+
+/** Switches to a newer published version. Waits while something is being typed or is not saved. */
+async function checkVersion() {
+  if (!loadedVersion || document.hidden) return false;
+  const { id } = await api("/version");
+  if (id === loadedVersion) return false;
+  const unsaved = [...document.querySelectorAll("form input")].some((i) => i.value !== i.defaultValue);
+  if (unsaved || document.activeElement?.matches("input:not([type=range], [type=checkbox]), select")) return true;
+  sessionStorage.setItem("updated", "1");
+  location.reload();
+  return true;
+}
+const quietCheck = () => checkVersion().catch(() => {}); // no signal: try again next time
+document.addEventListener("visibilitychange", quietCheck);
+window.addEventListener("hashchange", quietCheck);
+setInterval(quietCheck, 3600e3);
+
 // ---- Start
 
 function render() {
@@ -438,7 +463,10 @@ window.addEventListener("hashchange", () => { render(); scrollTo(0, 0); main.foc
 async function start() {
   try {
     app = await api("/state");
+    loadedVersion ??= app.version.id; // signing in again does not reload the page
     render();
+    if (sessionStorage.getItem("updated")) toast("Updated");
+    sessionStorage.removeItem("updated");
   } catch (e) {
     if ($("#login")) return;
     main.innerHTML = `<h1>SnowAlert</h1><p class="notice">${esc(e.message)}</p><button>Try again</button>`;

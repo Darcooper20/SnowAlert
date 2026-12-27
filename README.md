@@ -7,8 +7,10 @@ phone alerts, and nearby hotels where you have points, status or card benefits.
 
 You need a computer with [Node.js 22 or newer](https://nodejs.org/). Everything below has a free plan.
 
-1. **Get the code ready.** In this folder:
+1. **Get the code ready.**
    ```
+   git clone https://github.com/Darcooper20/SnowAlert.git
+   cd SnowAlert
    npm install
    npx wrangler login
    npx wrangler d1 create snowalert --binding DB --update-config
@@ -27,6 +29,25 @@ You need a computer with [Node.js 22 or newer](https://nodejs.org/). Everything 
 6. **On your iPhone** (iOS 16.4 or newer), open your address in Safari, tap Share, then **Add to Home Screen**.
    Open SnowAlert from the Home Screen, sign in, pick your pass in Settings, tap **Turn on alerts on this phone**, then **Send a test alert**.
    Then open Mountains once, so alerts know where you are.
+
+### Automatic updates
+
+Once this is set, every change pushed to GitHub is tested and published by Cloudflare. If a test fails, the old version stays.
+The app checks when you open it, once an hour while open, and when you tap **Check for updates** in Settings, then switches by itself.
+Your settings, wallet and alerts are kept.
+
+1. Save the database ID that step 1 above added. It is not a secret:
+   ```
+   git commit -am "Add database ID" && git push
+   ```
+2. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **snowalert**, then **Settings**, **Builds**, **Connect**.
+   Pick this repository and its default branch, and set the deploy command to `npm run deploy`. Leave the build command empty.
+3. Cloudflare makes an access token for this, but it cannot change databases. In **My Profile**, **API Tokens**, edit that token
+   and add **Account, D1, Edit**.
+4. Push any change, or retry the build, and check that it passes under **Deployments**.
+
+The free plan includes [3,000 build minutes a month](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+Mountain and hotel lists change only when someone refreshes them; see "Work on it".
 
 ### Gmail
 
