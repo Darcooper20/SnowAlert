@@ -81,6 +81,7 @@ function mountainRow(m) {
     <div class="inches">${snow || '<span class="soft">...</span>'}</div>
     <div><div class="split"><h3>${esc(m.name)}</h3><span class="drive">${m.drive ? esc(m.drive) : `${num(m.miles)} mi direct`}</span></div>
       <p class="soft">${m.snow === null ? "No forecast yet" : m.span ? esc(m.span) : `No snow ${m.through ? `through ${esc(m.through)}` : "in the next 7 days"}`}</p>
+      ${m.making ? `<p class="soft">Snowmaking weather: ${m.making.past.good} h last 2 days, ${m.making.next.good} h next 3</p>` : ""}
       <p class="${coverClass(m.cover)}">${esc(m.cover.label)}</p>
       ${m.hotels ? `<p>${m.hotels} hotel${m.hotels > 1 ? "s" : ""} with your benefits</p>` : ""}</div></a></li>`;
 }
@@ -205,6 +206,10 @@ async function mountainScreen(id) {
     ${m.storms.length ? m.storms.map((x) => `<p><strong>${inches(x.total)}</strong> ${esc(x.span)}</p>`).join("") : `<p>No storm ${m.through ? `through ${esc(m.through)}` : "in the next 7 days"}.</p>`}
     <ul class="days">${m.days.map((d) => `<li>${stake(d.inches, 0)}<strong>${inches(d.inches)}</strong><span class="soft">${esc(d.label.split(",")[0])}</span></li>`).join("")}</ul>
     <p class="soft foot">Middle of the mountain. Forecast from ${timed(m.forecastAt)}, by ${m.through ? `the National Weather Service. Snow amounts are only known through ${esc(m.through)}` : "Open-Meteo"}.</p>`}
+    <h2>Snowmaking weather</h2>
+    ${m.making ? `<ul>${[["Last 2 days", m.making.past], ["Next 3 days", m.making.next]].map(([when, h]) => `<li><strong>${when}:</strong> ${h.good} good hours, ${h.marginal} marginal</li>`).join("")}</ul>
+      <p class="soft">An estimate from temperature and humidity at the middle of the mountain. It shows when snow could be made, not whether it was, and not how much. Some mountains have few or no snow guns.</p>`
+      : '<p class="soft">Not available with this forecast. It returns when Open-Meteo updates.</p>'}
     <h2>Your pass</h2>
     ${passDays(m)}
     <h2>Hotels</h2>

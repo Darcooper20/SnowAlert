@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readGrid } from "../src/forecast";
-import { dailyTotals, evaluateAlerts, findStorms, headlineStorm } from "../src/storms";
+import { dailyTotals, evaluateAlerts, findStorms, headlineStorm, snowmaking } from "../src/storms";
 import type { AlertRecord, Storm } from "../src/types";
 
 const H = 3600;
@@ -31,6 +31,24 @@ describe("findStorms", () => {
   });
   it("treats missing hours as no snow", () => {
     expect(findStorms([now + H, now + 2 * H], [null, 1], now)[0]?.total).toBe(1);
+  });
+});
+
+describe("snowmaking", () => {
+  const times = Array.from({ length: 240 }, (_, i) => now + (i - 60) * H);
+  const at = (f: (hour: number) => number) => times.map((_, i) => (f(i - 60) - 32) / 1.8);
+
+  it("counts good and marginal hours in the last 2 and next 3 days only", () => {
+    expect(snowmaking(times, at(() => 20), now)).toEqual({ past: { good: 48, marginal: 0 }, next: { good: 72, marginal: 0 } });
+    expect(snowmaking(times, at((h) => (h <= 0 ? 27 : h <= 10 ? 15 : 35)), now)).toEqual({ past: { good: 0, marginal: 48 }, next: { good: 10, marginal: 0 } });
+  });
+  it("treats very cold air as marginal, then unsuitable", () => {
+    expect(snowmaking(times, at((h) => (h <= 0 ? 5 : -5)), now)).toEqual({ past: { good: 0, marginal: 48 }, next: { good: 0, marginal: 0 } });
+  });
+  it("gives nothing when an hour is missing, rather than counting it as warm", () => {
+    const gap = at(() => 20).map((c, i) => (i === 70 ? null : c));
+    expect(snowmaking(times, gap, now)).toBeUndefined();
+    expect(snowmaking(times, undefined, now)).toBeUndefined();
   });
 });
 

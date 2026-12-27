@@ -30,10 +30,10 @@ let clock = Date.UTC(2027, 0, 5, 12);
 
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const openMeteo = async (url: URL) => {
-  const time = Array.from({ length: 96 }, (_, i) => Math.floor(clock / 1000) + (i + 1) * H);
+  const time = Array.from({ length: 156 }, (_, i) => Math.floor(clock / 1000) + (i - 59) * H); // from 59 hours ago
   const out = url.searchParams.get("latitude")!.split(",").map((lat) => ({
     timezone: "America/New_York", utc_offset_seconds: -5 * H,
-    hourly: { time, snowfall: time.map((_, i) => (i >= 24 && i < 34 ? (snow[Number(lat)] ?? 0) / 10 : 0)) },
+    hourly: { time, snowfall: time.map((_, i) => (i >= 84 && i < 94 ? (snow[Number(lat)] ?? 0) / 10 : 0)), wet_bulb_temperature_2m: time.map((_, i) => (i < 60 ? -8 : -3)) },
   }));
   return Response.json(out.length === 1 ? out[0] : out);
 };
@@ -154,7 +154,7 @@ describe("mountain list", () => {
     const after = (await call("GET", HOME)).body;
     expect(after.stale).toEqual([]);
     expect(after.mountains).toMatchObject([
-      { id: "near", snow: 9, span: "Wed 7 AM to Wed 5 PM", hotels: 1, cover: { state: "covered" } },
+      { id: "near", snow: 9, span: "Wed 7 AM to Wed 5 PM", hotels: 1, cover: { state: "covered" }, making: { past: { good: 48, marginal: 0 }, next: { good: 0, marginal: 72 } } },
       { id: "off", snow: 0, span: null, cover: { state: "off-pass" } },
     ]);
     const page = (await call("GET", "/mountain/near?lat=42.5&lon=-73")).body;
@@ -226,6 +226,7 @@ describe("alerts", () => {
     await tick(); expect(pushes).toHaveLength(1); // the backup can start an alert
     expect((await call("GET", "/state")).body.forecastWarning).toBeNull();
     const page = (await call("GET", "/mountain/near")).body;
+    expect(page.making).toBeNull(); // the backup source does not say
     expect(page).toMatchObject({ snow: 8, through: expect.stringContaining("Jan 7") });
     later(6); down.clear(); snow[43.1] = 12;
     await tick(); expect(pushes).toHaveLength(2); // the first source may correct it

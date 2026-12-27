@@ -1,4 +1,4 @@
-import type { AlertRecord, Forecast, Storm } from "./types";
+import type { AlertRecord, Forecast, GunHours, Storm } from "./types";
 
 const HOUR = 3600;
 const GAP = 12 * HOUR;
@@ -33,6 +33,26 @@ export function dailyTotals(times: number[], snow: (number | null)[], utcOffset:
     if (d >= today) sums.set(d, (sums.get(d) ?? 0) + (snow[i] ?? 0));
   });
   return [...sums].slice(0, 7).map(([date, inches]) => ({ date, inches: round1(inches) }));
+}
+
+/**
+ * Hours of snowmaking weather, from wet-bulb temperature in Celsius (air temperature and humidity combined).
+ * The ranges are from https://opensnow.com/news/post/snowmaking-explained: 8 to 25 F good, 2 to 28 F marginal.
+ */
+export function snowmaking(times: number[], wetBulb: (number | null)[] | undefined, now: number): Forecast["making"] {
+  const past: GunHours = { good: 0, marginal: 0 };
+  const next: GunHours = { good: 0, marginal: 0 };
+  let hours = 0;
+  times.forEach((t, i) => {
+    const c = wetBulb?.[i];
+    if (t <= now - 48 * HOUR || t > now + 72 * HOUR || typeof c !== "number") return;
+    hours++;
+    const f = c * 1.8 + 32;
+    const span = t <= now ? past : next;
+    if (f >= 8 && f <= 25) span.good++;
+    else if (f >= 2 && f <= 28) span.marginal++;
+  });
+  return hours === 120 ? { past, next } : undefined; // a gap would look like warm weather
 }
 
 /** The storm to put on the list: the next one worth driving for, else the next with any snow. */

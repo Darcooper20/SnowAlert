@@ -42,10 +42,17 @@ export interface Storm {
   remaining: number;
 }
 
+/** Hours cold and dry enough for snow guns. It says nothing about whether a mountain ran any. */
+export interface GunHours {
+  good: number;
+  marginal: number;
+}
+
 export interface Forecast {
   tz: string;
   days: { date: string; inches: number }[];
   storms: Storm[];
+  making?: { past: GunHours; next: GunHours }; // last 2 and next 3 days; missing from the backup source
   until?: number; // set by the backup source, which only knows snow up to this time
 }
 

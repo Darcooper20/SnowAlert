@@ -1,5 +1,5 @@
 import { kvGet, kvSet } from "./db";
-import { dailyTotals, findStorms } from "./storms";
+import { dailyTotals, findStorms, snowmaking } from "./storms";
 import { formatter } from "./text";
 import type { Env, Forecast, Mountain } from "./types";
 
@@ -17,7 +17,7 @@ export interface StoredForecast {
 interface MeteoResult {
   timezone: string;
   utc_offset_seconds: number;
-  hourly: { time: number[]; snowfall: (number | null)[] };
+  hourly: { time: number[]; snowfall: (number | null)[]; wet_bulb_temperature_2m?: (number | null)[] };
 }
 
 export async function readForecasts(env: Env, ids: string[], now: number): Promise<Map<string, StoredForecast>> {
@@ -41,7 +41,7 @@ export function meteoUrl(env: Env, list: Mountain[]): string {
     latitude: list.map((m) => m.lat.toFixed(4)).join(),
     longitude: list.map((m) => m.lon.toFixed(4)).join(),
     elevation: list.map(mid).join(), // "nan" lets Open-Meteo use its own terrain height
-    hourly: "snowfall",
+    hourly: "snowfall,wet_bulb_temperature_2m",
     precipitation_unit: "inch",
     past_days: "2",
     forecast_days: "8",
@@ -56,12 +56,14 @@ export async function saveMeteo(env: Env, list: Mountain[], body: unknown, now: 
   if (results.length !== list.length) throw new Error("Forecast service returned the wrong number of places");
   const numbers = (a: unknown): a is number[] => Array.isArray(a) && a.length > 0 && a.length <= 400 && a.every((n) => n === null || Number.isFinite(n));
   const rows = results.map((r, i) => {
+    const wetBulb = r?.hourly?.wet_bulb_temperature_2m;
     if (!numbers(r?.hourly?.time) || !numbers(r.hourly.snowfall) || !Number.isFinite(r.utc_offset_seconds)) throw new Error("Forecast service returned an unexpected reply");
     formatter("en-US", { timeZone: r.timezone }); // throws on an unknown time zone
     const forecast: Forecast = {
       tz: r.timezone,
       days: dailyTotals(r.hourly.time, r.hourly.snowfall, r.utc_offset_seconds, now),
       storms: findStorms(r.hourly.time, r.hourly.snowfall, now),
+      making: numbers(wetBulb) ? snowmaking(r.hourly.time, wetBulb, now) : undefined,
     };
     return { id: list[i]!.id, forecast };
   });

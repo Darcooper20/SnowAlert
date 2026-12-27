@@ -65,7 +65,7 @@ function summary(n: Nearby, s: Settings, stored: Awaited<ReturnType<typeof readF
     id: n.mountain.id, name: n.mountain.name, region: n.mountain.region,
     miles: Math.round(n.miles), driveSec: n.driveSec, drive: n.driveSec === null ? null : drive(n.driveSec),
     snow: f ? (storm?.total ?? 0) : null, span: storm && stormSpan(storm, tz),
-    forecastAt: f?.at ?? null, cover,
+    forecastAt: f?.at ?? null, cover, making: f?.forecast.making ?? null,
     through: f?.forecast.until ? shortDate(f.forecast.days.at(-1)?.date ?? localDate(now, tz)) : null, // set when the backup source, with its shorter reach, was used
   };
 }

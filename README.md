@@ -75,6 +75,8 @@ It finds World of Hyatt and Hilton balances and status, IHG status, and Citi Tha
 - Killington and Pico, and the three SkiBig3 resorts, are treated as sharing one 5-day limit. Check with Ikon before relying on it.
 - Forecasts come from Open-Meteo. If it refuses the server, alerts use the National Weather Service: US mountains only, about 3 days ahead.
   Canadian mountains then wait for Open-Meteo, and the app shows a warning after two failed checks.
+- **Snowmaking weather** counts hours cold and dry enough for snow guns, using [OpenSnow's ranges](https://opensnow.com/news/post/snowmaking-explained).
+  It is an estimate. It does not know whether a mountain made snow, or how much, and it never triggers alerts.
 - Your phone asks Open-Meteo directly for forecasts, so Open-Meteo sees its IP address and which mountains are near you.
 - To replace your passphrase and keys, delete `.dev.vars` and repeat steps 3 to 5. You will need to turn on alerts and connect Gmail again.
 
