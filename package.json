@@ -1,0 +1,26 @@
+{
+  "name": "snowalert",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler d1 migrations apply snowalert --local && wrangler dev --test-scheduled",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
+    "secrets": "node scripts/make-secrets.mjs",
+    "data:mountains": "node scripts/build-mountains.mjs",
+    "data:hotels": "node scripts/build-hotels.mjs",
+    "deploy": "npm run check && wrangler d1 migrations apply snowalert --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

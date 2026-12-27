@@ -1,0 +1,8 @@
+CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE wallet (program TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE forecasts (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE routes (start TEXT PRIMARY KEY, at INTEGER NOT NULL, miles REAL NOT NULL, data TEXT NOT NULL);
+CREATE TABLE access_points (id TEXT PRIMARY KEY, lat REAL, lon REAL);
+CREATE TABLE subscriptions (endpoint TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE login_failures (ip TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX login_failures_ip ON login_failures (ip, at);

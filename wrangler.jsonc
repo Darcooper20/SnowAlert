@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snowalert",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  // The database is created on first deploy; see README.
+  "d1_databases": [{ "binding": "DB", "database_name": "snowalert", "migrations_dir": "migrations" }],
+  // :07 checks snow (each forecast refreshes about every 6 hours); :37 checks one Gmail sender.
+  "triggers": { "crons": ["7 * * * *", "37 * * * *"] },
+  "observability": { "enabled": true }
+}
