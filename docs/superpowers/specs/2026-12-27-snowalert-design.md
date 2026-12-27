@@ -211,5 +211,6 @@ program search links alone and tell the owner.
 - **openrouteservice moved.** Its old address shut down in November 2026; the app uses `api.heigit.org`.
 - **Updates itself.** Cloudflare tests and publishes each push. The open app compares its version with the server's and reloads,
   but never while something is being typed.
+- **Mountain and hotel lists refresh monthly** through a GitHub job, which refuses to save data that looks wrong.
 - **No Bilt parser.** No Bilt email seen states a balance, so it is entered by hand.
 - **Raising the alert threshold sends no "no longer expected" message.** The storm did not change; the setting did.

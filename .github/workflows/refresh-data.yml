@@ -1,0 +1,42 @@
+# Rebuilds the mountain and hotel lists once a month. Cloudflare then publishes the change like any other.
+name: Refresh mountains and hotels
+
+on:
+  schedule:
+    - cron: "23 9 24 * *" # the 24th, after Overture's monthly release
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: refresh-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - run: npm ci
+      - run: pip install --only-binary :all: pyarrow==27.0.0
+      - run: npm run data:mountains
+      - run: npm run data:hotels
+      - run: node scripts/check-data.mjs
+      - run: npm run check
+      - name: Save the new lists
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- data && { echo "Nothing changed"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh mountains and hotels" -- data/mountains.json data/hotels.json
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"

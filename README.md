@@ -38,7 +38,7 @@ Your settings, wallet and alerts are kept.
 
 1. Save the database ID that step 1 above added. It is not a secret:
    ```
-   git commit -am "Add database ID" && git push
+   git commit -am "Add database ID" && git pull --rebase && git push
    ```
 2. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages), open **snowalert**, then **Settings**, **Builds**, **Connect**.
    Pick this repository and its default branch, and set the deploy command to `npm run deploy`. Leave the build command empty.
@@ -47,7 +47,13 @@ Your settings, wallet and alerts are kept.
 4. Push any change, or retry the build, and check that it passes under **Deployments**.
 
 The free plan includes [3,000 build minutes a month](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
-Mountain and hotel lists change only when someone refreshes them; see "Work on it".
+
+**Mountains and hotels** refresh by themselves on the 24th of each month, through a GitHub job. It refuses to save if a list shrinks or grows
+sharply, loses a pass resort or fails the tests, and GitHub then emails you. To run it sooner, open **Actions**,
+**Refresh mountains and hotels**, **Run workflow**. GitHub pauses such jobs after 60 days without activity in the repository;
+the same page turns it back on. Because the job saves to GitHub, run `git pull` before changing files on your computer.
+
+**Pass rules** do not refresh by themselves. They need a person to check them each season.
 
 ### Gmail
 
