@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readGrid } from "../src/forecast";
 import { dailyTotals, evaluateAlerts, findStorms, headlineStorm } from "../src/storms";
 import type { AlertRecord, Storm } from "../src/types";
 
@@ -96,5 +97,28 @@ describe("evaluateAlerts", () => {
       mountainId, start: now, end: now + endH * H, saidStart: now, saidTotal: 8, state: "active",
     });
     expect(run([rec("other", 5), rec("old", -25)], []).records.map((r) => r.mountainId)).toEqual(["other"]);
+  });
+});
+
+describe("National Weather Service backup", () => {
+  // Shape copied from a real reply for Killington, VT.
+  const reply = (values: [string, number | null][]) => JSON.stringify({ properties: { windSpeed: { values: [{ validTime: "x", value: 1 }] }, snowfallAmount: { uom: "wmoUnit:mm", values: values.map(([validTime, value]) => ({ validTime, value })) }, iceAccumulation: { uom: "wmoUnit:mm", values: [] } } }, null, 4);
+  const at = Date.UTC(2026, 11, 27, 18) / 1000;
+
+  it("reads inches, whole days and how far it reaches", () => {
+    const f = readGrid(reply([["2026-12-27T18:00:00+00:00/PT6H", 0], ["2026-12-28T00:00:00+00:00/PT6H", 50.8], ["2026-12-28T06:00:00+00:00/P1DT6H", 101.6]]), "America/New_York", at);
+    expect(f.storms).toEqual([{ start: at + 6 * 3600, end: at + 42 * 3600, total: 6, remaining: 6 }]);
+    expect(f.until).toBe(at + 42 * 3600);
+    expect(f.days.map((d) => d.date)).toEqual(["2026-12-27", "2026-12-28"]); // the 29th is only partly known
+  });
+  it("refuses a reply with no snowfall or an old one", () => {
+    expect(() => readGrid("{}", "America/New_York", at)).toThrow();
+    expect(() => readGrid(reply([["2026-12-20T18:00:00+00:00/PT6H", 5]]), "America/New_York", at)).toThrow();
+  });
+  it("does not cancel a storm it cannot see the end of", () => {
+    const rec = { mountainId: "m", start: at + 60 * 3600, end: at + 80 * 3600, saidStart: at + 60 * 3600, saidTotal: 8, state: "active" as const, backup: true };
+    const r = evaluateAlerts([rec], [{ mountainId: "m", storms: [], until: at + 66 * 3600 }], { threshold: 6, now: at });
+    expect(r.events).toEqual([]);
+    expect(evaluateAlerts([rec], [{ mountainId: "m", storms: [] }], { threshold: 6, now: at }).events[0]!.kind).toBe("cancel");
   });
 });

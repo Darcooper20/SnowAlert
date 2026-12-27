@@ -41,6 +41,7 @@ export function hotelsNear(at: { lat: number; lon: number }, miles: number, hote
   if (!matches.size) return [];
   // Hotels are stored south to north, so only the band around the mountain is looked at.
   const dLat = miles / 68.5;
+  const dLon = dLat / Math.cos((at.lat * Math.PI) / 180) * 1.02;
   const firstFrom = (lat: number) => {
     let lo = 0, hi = hotels.length;
     while (lo < hi) {
@@ -52,7 +53,7 @@ export function hotelsNear(at: { lat: number; lon: number }, miles: number, hote
   };
   return hotels
     .slice(firstFrom(at.lat - dLat), firstFrom(at.lat + dLat))
-    .filter((h) => matches.has(h.program))
+    .filter((h) => Math.abs(h.lon - at.lon) <= dLon && matches.has(h.program))
     .map((h) => ({ ...h, miles: Math.round(milesBetween(at, h) * 10) / 10, rank: matches.get(h.program)!.rank }))
     .filter((h) => h.miles <= miles)
     .sort((a, b) => b.rank - a.rank || a.miles - b.miles);

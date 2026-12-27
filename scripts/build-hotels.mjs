@@ -1,40 +1,41 @@
-// Builds data/hotels.json: branded hotels within 50 miles of a mountain, from OpenStreetMap (ODbL).
-import { readFileSync } from "node:fs";
+// Builds data/hotels.json from .cache/lodging.json (run scripts/fetch-hotels.py first).
+import { existsSync, readFileSync } from "node:fs";
 import { PROGRAMS } from "../data/hotels.ts";
 import { milesBetween } from "../src/geo.ts";
-import { cached, saveRows } from "./lib.mjs";
+import { saveRows } from "./lib.mjs";
 
+if (!existsSync(".cache/lodging.json")) throw new Error("Run python3 scripts/fetch-hotels.py first");
 const mountains = JSON.parse(readFileSync("data/mountains.json", "utf8"));
-const CELL = 5;
-const cells = new Set(mountains.flatMap(({ lat, lon }) => [-0.75, 0.75].flatMap((a) => [-1, 1].map((b) => `${Math.floor((lat + a) / CELL) * CELL},${Math.floor((lon + b) / CELL) * CELL}`))));
+const lodging = JSON.parse(readFileSync(".cache/lodging.json", "utf8"));
 
 const brands = Object.entries(PROGRAMS).flatMap(([program, p]) => (p.brands ?? []).map((brand) => ({ program, brand })))
   .sort((a, b) => b.brand.length - a.brand.length)
-  .map((b) => ({ ...b, test: new RegExp(`\\b${b.brand.replace(/[^\w\sé]/g, ".").replace(/\s+/g, "\\s+")}\\b`, "i") }));
+  .map((b) => ({ ...b, test: new RegExp(`\\b${b.brand.replace(/[^\w\sé]/g, ".").replace(/\s+/g, "\\s+")}(?!\\w)`, "i") }));
+// Everyday words: trust these only in the brand field, never in a bare hotel name.
+const VAGUE = new Set(["Alila", "Atwell Suites", "Cambria", "Canopy", "Clarion", "Conrad", "Dolce", "Dream Hotels", "Element", "Garner", "Motto", "Regent", "Renaissance", "The Standard", "avid", "voco", "Ascend", "Marriott", "Hilton", "Hyatt", "Wyndham", "Hampton", "Signia"]);
+const TIMESHARE = /worldmark|club wyndham|vacation(s| club)|timeshare|residence club/i; // not booked with hotel points
 
-const found = new Map();
-for (const cell of cells) {
-  const [s, w] = cell.split(",").map(Number);
-  const query = `[out:json][timeout:120];nwr["tourism"~"^(hotel|motel)$"]["brand"](${s},${w},${s + CELL},${w + CELL});out tags center;`;
-  const data = await cached(`hotels_${s}_${w}.json`, async () => {
-    for (let wait = 15; ; wait *= 2) {
-      const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "User-Agent": "ski-hotel-data-builder/1.0" }, body: new URLSearchParams({ data: query }) });
-      if (res.ok || wait > 60 || ![429, 504].includes(res.status)) return res;
-      await new Promise((r) => setTimeout(r, wait * 1000));
-    }
-  });
-  if (data.remark?.includes("error")) throw new Error(`${cell}: ${data.remark}`);
-  for (const e of data.elements) {
-    const { name, brand } = e.tags;
-    const match = name && brands.find((b) => b.test.test(brand));
-    if (match) found.set(`${e.type}${e.id}`, { name, brand: match.brand, program: match.program, lat: +(e.lat ?? e.center.lat).toFixed(4), lon: +(e.lon ?? e.center.lon).toFixed(4) });
-  }
+const plain = (name) => name.toLowerCase().replace(/\bby (hilton|marriott|ihg|wyndham|hyatt|radisson|choice)\b|\b(the|hotel|hotels|inn|and|suites|resort|spa)\b/g, "").replace(/[^a-z0-9]+/g, "");
+const hotels = [];
+for (const h of lodging.sort((a, b) => b.confidence - a.confidence)) {
+  if (!/^(hotel|lodging|resort|inn) (hotel|motel|lodging|lodge|resort|inn|service_apartment)$/.test(h.kind) || h.confidence < 0.6) continue;
+  if (h.status?.endsWith("closed") || TIMESHARE.test(`${h.name} ${h.brand}`)) continue;
+  const match = h.brand
+    ? brands.find((b) => b.test.test(h.brand)) ?? (/^choice hotels/i.test(h.brand) ? { program: "choice", brand: "Choice Hotels" } : null)
+    : brands.find((b) => !VAGUE.has(b.brand) && h.name.search(b.test) === 0);
+  if (!match) continue;
+  // The same hotel is often listed twice: at one address, or under nearly the same name a little way off.
+  const key = plain(h.name);
+  if (hotels.some((o) => {
+    if (o.program !== match.program || Math.abs(o.lat - h.lat) > 0.03) return false;
+    const miles = milesBetween(o, h);
+    return miles < 0.12 || (miles < 2 && (o.key.startsWith(key) || key.startsWith(o.key)));
+  })) continue;
+  if (!mountains.some((m) => Math.abs(m.lat - h.lat) < 0.75 && milesBetween(m, h) <= 50)) continue;
+  hotels.push({ key, name: h.name, program: match.program, lat: h.lat, lon: h.lon });
 }
-const hotels = [...found.values()]
-  .filter((h) => mountains.some((m) => Math.abs(m.lat - h.lat) < 0.75 && milesBetween(m, h) <= 50))
-  .sort((a, b) => a.lat - b.lat || a.lon - b.lon) // src/hotels.ts needs south-to-north order
-  .filter((h, i, all) => !all.slice(Math.max(0, i - 5), i).some((o) => o.name === h.name && milesBetween(o, h) < 0.2));
-saveRows("data/hotels.json", hotels);
+hotels.sort((a, b) => a.lat - b.lat || a.lon - b.lon); // src/hotels.ts needs south-to-north order
+saveRows("data/hotels.json", hotels.map(({ key, ...h }) => h));
 
 const count = {};
 for (const h of hotels) count[h.program] = (count[h.program] ?? 0) + 1;

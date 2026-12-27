@@ -1,6 +1,7 @@
 # SnowAlert design
 
-Status: approved by the owner on 2026-12-27 with one change: alerts at any hour. Nothing is built yet.
+Status: approved by the owner on 2026-12-27 with one change: alerts at any hour. Built the same day.
+Changes made while building are listed at the end.
 
 ## Intent
 
@@ -196,3 +197,17 @@ app, using step-by-step instructions the builder writes. No secret goes in chat 
 File layout, visual style, parser internals, batching, and test tooling. The hotel dataset
 should be sampled around several mountains first; if brand coverage is poor, ship the
 program search links alone and tell the owner.
+
+## Changes made while building
+
+- **Checks run every 6 hours, not twice a day.** Fits the 24/7 alerts, still free. The timer runs hourly in small
+  batches, so a failed check is retried within the hour.
+- **Hotels come from Overture Maps, not OpenStreetMap.** The OpenStreetMap query service refused connections from the
+  build machine. Overture's [places data](https://docs.overturemaps.org/attribution/) is openly licensed and covers brands well.
+- **Forecasts have a backup.** Open-Meteo's free limit is [per IP address](https://news.ycombinator.com/item?id=46591888), and
+  Cloudflare apps share addresses, so the server can be refused. The phone therefore fetches the list's forecasts itself.
+  For alerts, the server falls back to the [National Weather Service](https://www.weather.gov/documentation/services-web-api):
+  US only, snow amounts about 3 days ahead. It can start an alert, but only change or cancel one it started.
+- **openrouteservice moved.** Its old address shut down in November 2026; the app uses `api.heigit.org`.
+- **No Bilt parser.** No Bilt email seen states a balance, so it is entered by hand.
+- **Raising the alert threshold sends no "no longer expected" message.** The storm did not change; the setting did.

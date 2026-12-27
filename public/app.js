@@ -80,7 +80,7 @@ function mountainRow(m) {
   return `<li><a class="mountain" href="#m/${encodeURIComponent(m.id)}">${stake(m.snow, app.settings.thresholdIn)}
     <div class="inches">${snow || '<span class="soft">...</span>'}</div>
     <div><div class="split"><h3>${esc(m.name)}</h3><span class="drive">${m.drive ? esc(m.drive) : `${num(m.miles)} mi direct`}</span></div>
-      <p class="soft">${m.snow === null ? "No forecast yet" : m.span ? esc(m.span) : "No snow in the next 7 days"}</p>
+      <p class="soft">${m.snow === null ? "No forecast yet" : m.span ? esc(m.span) : `No snow ${m.through ? `through ${esc(m.through)}` : "in the next 7 days"}`}</p>
       <p class="${coverClass(m.cover)}">${esc(m.cover.label)}</p>
       ${m.hotels ? `<p>${m.hotels} hotel${m.hotels > 1 ? "s" : ""} with your benefits</p>` : ""}</div></a></li>`;
 }
@@ -113,6 +113,18 @@ function showRows(notice = "") {
 
 const nearQuery = () => new URLSearchParams({ lat: from.lat, lon: from.lon, source: from.source, label: from.label });
 
+/** The phone asks the forecast service itself, because Cloudflare's shared addresses can hit its limit. The server is the fallback. */
+async function refresh({ ids, url }) {
+  let results;
+  try {
+    const res = await fetch(url);
+    if (res.ok) results = await res.json();
+  } catch {
+    // The server tries next.
+  }
+  return api("/forecasts", { ids, results });
+}
+
 async function loadList() {
   const mine = screen;
   const box = $("#rows");
@@ -130,13 +142,11 @@ async function loadList() {
     list = next;
     showRows();
     if (next.stale.length) {
-      const chunks = [];
-      for (let i = 0; i < next.stale.length; i += next.batch) chunks.push(next.stale.slice(i, i + next.batch));
-      const done = await Promise.allSettled(chunks.map((ids) => api("/forecasts", { ids })));
+      const done = await Promise.allSettled(next.stale.map(refresh));
       next = await api(`/near?${nearQuery()}`);
       if (mine !== screen) return;
       list = next;
-      showRows(done.some((d) => d.status === "rejected") ? "Some forecasts could not be updated. Older ones are shown." : "");
+      showRows(done.some((d) => d.status === "rejected" || d.value.partial) ? "Some forecasts could not be updated. Older ones are shown." : "");
     }
     app = await api("/state");
     localStorage.setItem("lastList", JSON.stringify({ list, at: Date.now() / 1000 }));
@@ -188,15 +198,15 @@ async function mountainScreen(id) {
     <p class="row"><a href="https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lon}" target="_blank" rel="noopener noreferrer">Directions</a>${m.url ? link(m.url, "Resort site") : ""}</p>
     <h2>Snow</h2>
     ${m.forecastAt === null ? '<p class="notice">No forecast available. Try again later.</p>' : `
-    ${m.storms.length ? m.storms.map((x) => `<p><strong>${inches(x.total)}</strong> ${esc(x.span)}</p>`).join("") : "<p>No storm in the next 7 days.</p>"}
+    ${m.storms.length ? m.storms.map((x) => `<p><strong>${inches(x.total)}</strong> ${esc(x.span)}</p>`).join("") : `<p>No storm ${m.through ? `through ${esc(m.through)}` : "in the next 7 days"}.</p>`}
     <ul class="days">${m.days.map((d) => `<li>${stake(d.inches, 0)}<strong>${inches(d.inches)}</strong><span class="soft">${esc(d.label.split(",")[0])}</span></li>`).join("")}</ul>
-    <p class="soft foot">Middle of the mountain. Forecast from ${timed(m.forecastAt)}, by Open-Meteo.</p>`}
+    <p class="soft foot">Middle of the mountain. Forecast from ${timed(m.forecastAt)}, by ${m.through ? `the National Weather Service. Snow amounts are only known through ${esc(m.through)}` : "Open-Meteo"}.</p>`}
     <h2>Your pass</h2>
     ${passDays(m)}
     <h2>Hotels</h2>
     ${m.programs.length ? m.programs.map((p) => `<h3>${esc(p.name)}</h3><p class="why">${p.reasons.map(esc).join("<br>")}</p>
       ${hotelRows(m, p.id)}<p>${link(p.search, `Search ${p.name}`)}</p>`).join("") : '<p>Add your points, status or cards in <a href="#wallet">Wallet</a> to see matching hotels.</p>'}
-    ${m.programs.length ? `<p class="soft">Within ${m.hotelMiles} miles, from OpenStreetMap. Some hotels may be missing. Check award prices on the program's site.</p>` : ""}
+    ${m.programs.length ? `<p class="soft">Within ${m.hotelMiles} miles, from Overture Maps. Some hotels may be missing. Check award prices on the program's site.</p>` : ""}
     ${m.portals.length ? `<h2>Card booking benefits</h2>${m.portals.map((p) => `<p><strong>${esc(p.card)}:</strong> ${esc(p.text)}. ${link(p.url, `Open ${p.name}`)}</p>`).join("")}` : ""}`;
 }
 
@@ -280,7 +290,7 @@ async function settingsScreen() {
     ${g.available ? "" : '<p class="soft">Needs the one-time Google setup in the README.</p>'}
 
     <h2>About the data</h2>
-    <p class="soft">Mountains: ${link("https://openskidata.org/", "OpenSkiData")} / ${link("https://openskimap.org/", "OpenSkiMap.org")}, © ${link("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")} (ODbL), Skimap.org, Who's On First, © Mapterhorn. Hotels: © OpenStreetMap contributors. Drive times: © ${link("https://openrouteservice.org/", "openrouteservice.org by HeiGIT")}. Forecasts and place search: ${link("https://open-meteo.com/", "Open-Meteo.com")} (CC BY 4.0).</p>
+    <p class="soft">Mountains: ${link("https://openskidata.org/", "OpenSkiData")} / ${link("https://openskimap.org/", "OpenSkiMap.org")}, © ${link("https://www.openstreetmap.org/copyright", "OpenStreetMap contributors")} (ODbL), Skimap.org, Who's On First, © Mapterhorn. Hotels: ${link("https://docs.overturemaps.org/attribution/", "Overture Maps Foundation")}. Drive times: © ${link("https://openrouteservice.org/", "openrouteservice.org by HeiGIT")}. Forecasts and place search: ${link("https://open-meteo.com/", "Open-Meteo.com")} (CC BY 4.0), with the ${link("https://www.weather.gov/", "National Weather Service")} as backup.</p>
     <button data-act="logout">Sign out</button>`;
 }
 

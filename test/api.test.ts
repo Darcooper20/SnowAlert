@@ -13,7 +13,7 @@ vi.mock("../data/mountains.json", () => ({
   ] satisfies Mountain[],
 }));
 vi.mock("../data/hotels.json", () => ({
-  default: [{ name: "Example Hyatt Place", brand: "Hyatt", program: "hyatt", lat: 43.0, lon: -72.9 }] satisfies Hotel[],
+  default: [{ name: "Example Hyatt Place", program: "hyatt", lat: 43.0, lon: -72.9 }] satisfies Hotel[],
 }));
 const { default: worker } = await import("../src/index");
 
@@ -21,6 +21,7 @@ const platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
 let env: Env;
 let cookie = "";
 let snow: Record<string, number>; // latitude -> total inches, 24 to 34 hours out
+let weatherService: Record<string, number>; // inches by latitude, from the backup source
 let pushes: { url: string }[];
 let down: Set<string>;
 let mail: { id: string; from: string; at: number; text: string }[];
@@ -28,19 +29,25 @@ let gmailCalls: string[];
 let clock = Date.UTC(2027, 0, 5, 12);
 
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
+const openMeteo = async (url: URL) => {
+  const time = Array.from({ length: 96 }, (_, i) => Math.floor(clock / 1000) + (i + 1) * H);
+  const out = url.searchParams.get("latitude")!.split(",").map((lat) => ({
+    timezone: "America/New_York", utc_offset_seconds: -5 * H,
+    hourly: { time, snowfall: time.map((_, i) => (i >= 24 && i < 34 ? (snow[Number(lat)] ?? 0) / 10 : 0)) },
+  }));
+  return Response.json(out.length === 1 ? out[0] : out);
+};
 const outside = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = new URL(String(input));
   if (down.has(url.host)) return new Response("down", { status: 503 });
   const now = Math.floor(clock / 1000);
   switch (url.host) {
-    case "api.open-meteo.com": {
-      const lats = url.searchParams.get("latitude")!.split(",");
-      const time = Array.from({ length: 96 }, (_, i) => now + (i + 1) * H);
-      const out = lats.map((lat) => ({
-        timezone: "America/New_York", utc_offset_seconds: -5 * H,
-        hourly: { time, snowfall: time.map((_, i) => (i >= 24 && i < 34 ? (snow[Number(lat)] ?? 0) / 10 : 0)) },
-      }));
-      return Response.json(out.length === 1 ? out[0] : out);
+    case "api.open-meteo.com": return openMeteo(url);
+    case "api.weather.gov": {
+      if (url.pathname.startsWith("/points/")) return Response.json({ properties: { gridId: "BTV", gridX: 1, gridY: url.pathname.includes("43.1") ? 1 : 2, timeZone: "America/New_York" } });
+      const start = new Date((now + 24 * H) * 1000).toISOString().slice(0, 19) + "+00:00";
+      const end = new Date((now + 36 * H) * 1000).toISOString().slice(0, 19) + "+00:00";
+      return Response.json({ properties: { snowfallAmount: { uom: "wmoUnit:mm", values: [{ validTime: `${start}/PT6H`, value: (weatherService[url.pathname.endsWith("1,1") ? "43.1" : "43.2"] ?? 0) * 25.4 }, { validTime: `${end}/P1DT12H`, value: 0 }] }, windSpeed: { values: [] } } });
     }
     case "api.heigit.org": {
       const body = JSON.parse(String(init!.body));
@@ -89,7 +96,7 @@ afterAll(() => platform.dispose());
 
 beforeEach(async () => {
   await env.DB.batch(["kv", "wallet", "forecasts", "routes", "access_points", "subscriptions", "login_failures"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
-  snow = {}; pushes = []; down = new Set(); mail = []; gmailCalls = [];
+  snow = {}; weatherService = {}; pushes = []; down = new Set(); mail = []; gmailCalls = [];
   clock = Date.UTC(2027, 0, 5, 12);
   vi.useFakeTimers({ toFake: ["Date"], now: clock });
   vi.stubGlobal("fetch", outside);
@@ -140,8 +147,10 @@ describe("mountain list", () => {
     await call("POST", "/settings", { passId: "ikon-base" });
     await call("POST", "/wallet", { program: "hyatt", points: 5000 });
     const { stale } = (await call("GET", HOME)).body;
-    expect(stale).toEqual(["near", "off"]);
-    await call("POST", "/forecasts", { ids: stale });
+    expect(stale.map((s: any) => s.ids)).toEqual([["near", "off"]]);
+    down.add("api.open-meteo.com"); // the server is refused, but the phone is not
+    const results = await (await openMeteo(new URL(stale[0].url))).json();
+    expect((await call("POST", "/forecasts", { ids: stale[0].ids, results })).status).toBe(200);
     const after = (await call("GET", HOME)).body;
     expect(after.stale).toEqual([]);
     expect(after.mountains).toMatchObject([
@@ -200,15 +209,33 @@ describe("alerts", () => {
     down.clear();
     await tick(); expect(pushes).toHaveLength(1);
   });
-  it("does not cancel anything because the forecast service is down, and warns after two failures", async () => {
+  it("does not cancel anything because both forecast services are down, and warns after two failures", async () => {
     await phone();
     snow[43.1] = 8; await tick();
-    down.add("api.open-meteo.com");
+    down.add("api.open-meteo.com").add("api.weather.gov");
     later(6); await tick();
     expect((await call("GET", "/state")).body.forecastWarning).toBeNull();
     later(1); await tick();
     expect((await call("GET", "/state")).body.forecastWarning).not.toBeNull();
     expect(pushes).toHaveLength(1);
+  });
+  it("falls back to the National Weather Service, without letting it cancel the first source's alert", async () => {
+    await phone();
+    down.add("api.open-meteo.com");
+    weatherService[43.1] = 8;
+    await tick(); expect(pushes).toHaveLength(1); // the backup can start an alert
+    expect((await call("GET", "/state")).body.forecastWarning).toBeNull();
+    const page = (await call("GET", "/mountain/near")).body;
+    expect(page).toMatchObject({ snow: 8, through: expect.stringContaining("Jan 7") });
+    later(6); down.clear(); snow[43.1] = 12;
+    await tick(); expect(pushes).toHaveLength(2); // the first source may correct it
+    later(6); down.add("api.open-meteo.com"); weatherService[43.1] = 0;
+    await tick(); expect(pushes).toHaveLength(2); // the backup may not
+  });
+  it("rejects a malformed forecast from the phone", async () => {
+    for (const results of [{}, [], [{ timezone: "Nowhere/Land", utc_offset_seconds: 0, hourly: { time: [1], snowfall: [1] } }], [{ timezone: "UTC", utc_offset_seconds: 0, hourly: { time: ["x"], snowfall: [1] } }]]) {
+      expect((await call("POST", "/forecasts", { ids: ["near"], results })).status).toBe(502);
+    }
   });
   it("stays quiet when alerts are off, and when the threshold is raised", async () => {
     await phone();

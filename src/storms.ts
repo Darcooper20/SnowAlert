@@ -50,7 +50,7 @@ export interface AlertEvent {
 /** Decides what to say, given what has already been said. Pure, so reruns are safe. */
 export function evaluateAlerts(
   previous: AlertRecord[],
-  forecasts: { mountainId: string; storms: Storm[] }[],
+  forecasts: { mountainId: string; storms: Storm[]; until?: number }[],
   opts: { threshold: number; now: number },
 ): { events: AlertEvent[]; records: AlertRecord[] } {
   const { threshold, now } = opts;
@@ -59,7 +59,8 @@ export function evaluateAlerts(
   const live = previous.filter((r) => r.end + 24 * HOUR > now);
   const records = live.filter((r) => !checked.has(r.mountainId));
 
-  for (const { mountainId, storms } of forecasts) {
+  for (const { mountainId, storms, until } of forecasts) {
+    const backup = until !== undefined;
     const used = new Set<Storm>();
     for (const old of live.filter((r) => r.mountainId === mountainId)) {
       const rec = { ...old };
@@ -72,7 +73,13 @@ export function evaluateAlerts(
       const say = (kind: AlertEvent["kind"]) => {
         events.push({ kind, mountainId, storm: m, previousTotal: old.saidTotal });
         if (m) Object.assign(rec, { saidStart: m.start, saidTotal: m.total });
+        rec.backup = backup;
       };
+      // Two sources rarely agree exactly. The backup may only change what it said itself, and only for days it covers.
+      if (backup && rec.state === "active" && (!rec.backup || rec.end >= until)) {
+        records.push(rec);
+        continue;
+      }
 
       if (rec.state === "cancelled") {
         if (m && m.start > now && m.total >= threshold + 1) {
@@ -95,7 +102,7 @@ export function evaluateAlerts(
     for (const s of storms) {
       if (used.has(s) || s.end <= now || s.start >= now + HORIZON || s.remaining < threshold) continue;
       events.push({ kind: "new", mountainId, storm: s, previousTotal: null });
-      records.push({ mountainId, start: s.start, end: s.end, saidStart: s.start, saidTotal: s.total, state: "active" });
+      records.push({ mountainId, start: s.start, end: s.end, saidStart: s.start, saidTotal: s.total, state: "active", backup });
     }
   }
   return { events, records };

@@ -1,5 +1,5 @@
 import { getSettings, kvGet, kvSet } from "./db";
-import { BATCH, FRESH, readForecasts, refreshForecasts } from "./forecast";
+import { FRESH, readForecasts, refreshForecasts } from "./forecast";
 import { coverage, coverageOver, datesBetween, watchForAlerts } from "./pass";
 import { sendPush } from "./push";
 import { findNearby, type Nearby } from "./routing";
@@ -50,8 +50,10 @@ export async function checkSnow(env: Env, all: Mountain[], now: number): Promise
   if (due.length) {
     const status = (await kvGet<CheckStatus>(env, "forecastStatus")) ?? { failures: 0, lastOk: null };
     try {
-      await refreshForecasts(env, due.slice(0, BATCH), now);
-      await kvSet(env, "forecastStatus", { failures: 0, lastOk: now });
+      const left = await refreshForecasts(env, due, now);
+      // US mountains left over get their turn next hour. Others have no backup, so that is a failure.
+      const failed = left.some((m) => !m.region.startsWith("US-"));
+      await kvSet(env, "forecastStatus", failed ? { ...status, failures: status.failures + 1 } : { failures: 0, lastOk: now });
       stored = await readForecasts(env, ids, now);
     } catch (e) {
       console.error("forecast", (e as Error).message);
@@ -61,7 +63,7 @@ export async function checkSnow(env: Env, all: Mountain[], now: number): Promise
 
   const near = new Map(watched.map((n) => [n.mountain.id, n]));
   // Only fresh forecasts can start, change or cancel an alert.
-  const forecasts = [...stored].filter(([, f]) => f.at >= now - FRESH).map(([mountainId, f]) => ({ mountainId, storms: f.forecast.storms }));
+  const forecasts = [...stored].filter(([, f]) => f.at >= now - FRESH).map(([mountainId, f]) => ({ mountainId, storms: f.forecast.storms, until: f.forecast.until }));
   const previous = (await kvGet<AlertRecord[]>(env, "alerts")) ?? [];
   const { events, records } = evaluateAlerts(previous, forecasts, { threshold: s.thresholdIn, now });
   if (events.length) {

@@ -1,5 +1,5 @@
 import { PASSES, type Resort } from "../data/passes";
-import { shortDate } from "./text";
+import { formatter, shortDate } from "./text";
 import type { Mountain, Settings } from "./types";
 
 export type Coverage = {
@@ -8,7 +8,7 @@ export type Coverage = {
 };
 
 export function localDate(unix: number, tz: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(unix * 1000);
+  return formatter("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(unix * 1000);
 }
 
 export const dayGroup = (r: Resort) => r.group ?? r.key;

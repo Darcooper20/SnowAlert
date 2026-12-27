@@ -90,7 +90,7 @@ describe("hotels", () => {
     expect(text("2027-01-01")).toEqual(["Can transfer from Bilt Rewards (4:3)"]);
   });
   it("shows nothing without a benefit, and respects the radius", () => {
-    const h = [{ name: "A", brand: "Hyatt", program: "hyatt", lat: 41, lon: -75 }, { name: "B", brand: "Hyatt", program: "hyatt", lat: 41, lon: -74 }];
+    const h = [{ name: "A", program: "hyatt", lat: 41, lon: -75 }, { name: "B", program: "hyatt", lat: 41, lon: -74 }];
     expect(hotelsNear({ lat: 41, lon: -75 }, 30, h, programMatches([], [], "2027-01-01"))).toEqual([]);
     expect(hotelsNear({ lat: 41, lon: -75 }, 30, h, programMatches([w("hyatt", 1)], [], "2027-01-01")).map((x) => x.name)).toEqual(["A"]);
   });

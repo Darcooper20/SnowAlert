@@ -1,5 +1,6 @@
 // Builds data/mountains.json: operating downhill areas in the US and Canada, from OpenSkiData (ODbL).
 import { PASSES } from "../data/passes.ts";
+import { milesBetween } from "../src/geo.ts";
 import { cached, saveRows } from "./lib.mjs";
 
 const { features } = await cached("ski_areas.geojson", () => fetch("https://tiles.openskimap.org/geojson/ski_areas.geojson"));
@@ -16,10 +17,10 @@ function center(g) {
 }
 
 const resorts = PASSES.find((p) => p.id === "ikon-base").rules.resorts;
-const chart = new Map(); // what OpenSkiData itself says is on Ikon Base, to compare with Ikon's own list
-const mountains = features.flatMap(({ geometry, properties: p }) => {
+const all = features.flatMap(({ geometry, properties: p }) => {
   const place = p.places?.find((x) => ["US", "CA"].includes(x.iso3166_1Alpha2));
   if (!place || !p.name || p.status !== "operating" || !p.activities.includes("downhill")) return [];
+  if (!Object.keys(p.statistics?.lifts?.byType ?? {}).length) return []; // backcountry zones
   const source = [...p.sources].sort((a, b) => (b.type === "openstreetmap") - (a.type === "openstreetmap") || a.id.localeCompare(b.id))[0];
   const region = place.iso3166_2 ?? place.iso3166_1Alpha2;
   const resort = resorts.find((r) => r.region === region && r.match.some((m) => norm(m) === norm(p.name)));
@@ -31,10 +32,13 @@ const mountains = features.flatMap(({ geometry, properties: p }) => {
     url: p.websites?.find((u) => /^https?:\/\//.test(u)) ?? null,
     ...(resort && { resort: resort.key }),
   };
-  const listed = p.skiPasses?.find((x) => x.passID === "ikon-base");
-  if (listed) chart.set(m.id, listed.access);
   return [m];
 }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+
+// The map sometimes draws one resort twice. Keep the copy with elevations.
+const twin = (a, b) => a !== b && a.name === b.name && a.region === b.region && milesBetween(a, b) < 2;
+const better = (a, b) => (b.base !== null) - (a.base !== null) || a.id.localeCompare(b.id);
+const mountains = all.filter((m) => !all.some((o) => twin(m, o) && better(m, o) > 0));
 
 if (new Set(mountains.map((m) => m.id)).size !== mountains.length) throw new Error("Duplicate mountain ids");
 saveRows("data/mountains.json", mountains);
@@ -42,6 +46,3 @@ saveRows("data/mountains.json", mountains);
 console.log(`${mountains.length} mountains, ${mountains.filter((m) => m.resort).length} matched to Ikon Base`);
 const missing = resorts.filter((r) => !mountains.some((m) => m.resort === r.key));
 if (missing.length) console.log("Ikon Base resorts with no mountain:", missing.map((r) => `${r.name} (${r.region})`).join(", "));
-for (const m of mountains) {
-  if (Boolean(m.resort) !== chart.has(m.id)) console.log(`Check: ${m.name} (${m.region}) ${m.resort ? "is on our list, not on OpenSkiData's" : `is on OpenSkiData's list (${chart.get(m.id)}), not ours`}`);
-}

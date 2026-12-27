@@ -5,7 +5,7 @@ import { PASSES } from "../data/passes";
 import { checkSnow, type CheckStatus } from "./alerts";
 import { sameText, sessionValid, sha256, signSession } from "./crypto";
 import { getSettings, getWallet, kvDelete, kvGet, kvSet, nowSec, saveBalance } from "./db";
-import { BATCH, FRESH, readForecasts, refreshForecasts } from "./forecast";
+import { BATCH, FRESH, meteoUrl, readForecasts, refreshForecasts, saveMeteo } from "./forecast";
 import { gmailCallback, gmailDisconnect, gmailReady, gmailStart, gmailStatus, scanNext, scanProgram } from "./gmail";
 import { hotelsNear, programMatches } from "./hotels";
 import { PARSERS } from "./parsers";
@@ -66,6 +66,7 @@ function summary(n: Nearby, s: Settings, stored: Awaited<ReturnType<typeof readF
     miles: Math.round(n.miles), driveSec: n.driveSec, drive: n.driveSec === null ? null : drive(n.driveSec),
     snow: f ? (storm?.total ?? 0) : null, span: storm && stormSpan(storm, tz),
     forecastAt: f?.at ?? null, cover,
+    through: f?.forecast.until ? shortDate(f.forecast.days.at(-1)?.date ?? localDate(now, tz)) : null, // set when the backup source, with its shorter reach, was used
   };
 }
 
@@ -106,12 +107,14 @@ async function near(env: Env, q: URLSearchParams) {
   const ids = inRange.map((n) => n.mountain.id);
   const [stored, wallet] = await Promise.all([readForecasts(env, ids, now), getWallet(env)]);
   const matches = programMatches(wallet, s.cards, localDate(now, "America/New_York"));
+  const due = inRange.map((n) => n.mountain).filter((m) => (stored.get(m.id)?.at ?? 0) < now - FRESH);
+  const stale = Array.from({ length: Math.ceil(due.length / BATCH) }, (_, i) => due.slice(i * BATCH, (i + 1) * BATCH))
+    .map((list) => ({ ids: list.map((m) => m.id), url: meteoUrl(env, list) }));
   const mountains = inRange
     .map((n) => ({ ...summary(n, s, stored, now), hotels: hotelsNear(n.mountain, s.hotelMiles, HOTELS, matches).length }))
     .sort((a, b) => (b.snow ?? -1) - (a.snow ?? -1) || (a.driveSec ?? Infinity) - (b.driveSec ?? Infinity) || a.miles - b.miles);
   return {
-    mountains, routing, batch: BATCH,
-    stale: ids.filter((id) => (stored.get(id)?.at ?? 0) < now - FRESH),
+    mountains, routing, stale,
     next: next && { name: next.mountain.name, drive: next.driveSec === null ? null : drive(next.driveSec), driveSec: next.driveSec, miles: Math.round(next.miles) },
   };
 }
@@ -208,7 +211,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     case "POST /forecasts": {
       const ids = Array.isArray(body.ids) ? body.ids.slice(0, BATCH) : [];
       try {
-        await refreshForecasts(env, ids.flatMap((id) => byId.get(String(id)) ?? []), nowSec());
+        const list = ids.flatMap((id) => byId.get(String(id)) ?? []);
+        // The phone normally fetches the forecast itself and sends it here to be saved.
+        if (body.results) await saveMeteo(env, list, body.results, nowSec());
+        else return json({ partial: (await refreshForecasts(env, list, nowSec())).length > 0 });
       } catch (e) {
         console.error("forecast", (e as Error).message);
         throw new Problem(502, "The forecast service did not answer.");

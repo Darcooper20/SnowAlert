@@ -29,7 +29,6 @@ export interface Mountain {
 
 export interface Hotel {
   name: string;
-  brand: string;
   program: string;
   lat: number;
   lon: number;
@@ -46,6 +45,7 @@ export interface Forecast {
   tz: string;
   days: { date: string; inches: number }[];
   storms: Storm[];
+  until?: number; // set by the backup source, which only knows snow up to this time
 }
 
 export interface AlertRecord {
@@ -55,6 +55,7 @@ export interface AlertRecord {
   saidStart: number;
   saidTotal: number;
   state: "active" | "cancelled";
+  backup?: boolean; // last said from the backup source
 }
 
 export interface Place {

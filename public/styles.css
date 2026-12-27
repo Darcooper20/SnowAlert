@@ -75,7 +75,7 @@ nav a:focus-visible { outline-offset: -6px; box-shadow: none; }
 @media (min-width: 42rem) { .sheet { margin: 0; } }
 .sheet > li + li { border-top: 1px solid var(--line); }
 .mountain {
-  display: grid; grid-template-columns: 2rem 3.9rem 1fr; column-gap: .75rem;
+  display: grid; grid-template-columns: 2rem 4.3rem 1fr; column-gap: .75rem;
   padding: 0 1rem 0 .75rem; text-decoration: none; min-height: 6.5rem;
 }
 .mountain > div { padding: .8rem 0; min-width: 0; }
@@ -113,3 +113,4 @@ details[open] > summary::before { content: "\2212"; }
 .why + ul, .why + p { margin-bottom: .4rem; }
 h3:not(:first-child) { margin-top: 1rem; }
 .mountain h3 { margin: 0; }
+@media (prefers-color-scheme: dark) { .stake line:not(.mark, .mark-edge) { stroke: #7894ae; } .stake .mark-edge { stroke: #0b2239; } }

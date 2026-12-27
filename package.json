@@ -10,8 +10,8 @@
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
     "secrets": "node scripts/make-secrets.mjs",
-    "data:mountains": "node scripts/build-mountains.mjs",
-    "data:hotels": "node scripts/build-hotels.mjs",
+    "data:mountains": "NODE_USE_ENV_PROXY=1 node scripts/build-mountains.mjs",
+    "data:hotels": "python3 scripts/fetch-hotels.py && node scripts/build-hotels.mjs",
     "deploy": "npm run check && wrangler d1 migrations apply snowalert --remote && wrangler deploy"
   },
   "dependencies": {
