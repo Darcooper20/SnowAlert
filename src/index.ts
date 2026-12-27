@@ -257,7 +257,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
         await scanProgram(env, String(body.program));
       } catch (e) {
         console.error("gmail", (e as Error).message);
-        throw new Problem(502, "Gmail did not answer. Try again later.");
+        throw new Problem(502, (e as Error).message === "Gmail returned 403"
+          ? "Google refused. Check that the Gmail API is turned on in Google Cloud."
+          : "Gmail did not answer. Try again later.");
       }
       return json(await state(env));
     case "POST /gmail/disconnect": await gmailDisconnect(env); return json(await state(env));
