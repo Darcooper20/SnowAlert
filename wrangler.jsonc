@@ -8,6 +8,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "snowalert-us", "database_id": "f3162ac7-7d1b-4d25-b1ee-c6e18b8ade57", "migrations_dir": "migrations" }],
   // :07 checks snow (each forecast refreshes about every 6 hours); :37 checks one Gmail sender.
   "triggers": { "crons": ["7 * * * *", "37 * * * *"] },
+  // Keep plain-text values added in the Cloudflare dashboard. Publishing deletes them otherwise.
+  "keep_vars": true,
   // Lets the app notice that a newer version was published.
   "version_metadata": { "binding": "VERSION" },
   "observability": { "enabled": true }
