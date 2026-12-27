@@ -170,6 +170,8 @@ function openPlaces() {
 
 function mountainsScreen() {
   const s = app.settings;
+  // Only passes with checked rules, or a single mountain, can tell which mountains to hide.
+  const canFilter = s.passId === "single" || Boolean(app.passes.find((p) => p.id === s.passId)?.checked);
   main.innerHTML = `<h1>SnowAlert</h1>
     ${s.passId === "none" ? '<p class="notice">Pick your season pass in <a href="#settings">Settings</a> to see where it works.</p>' : ""}
     <div class="split"><p>From <strong id="from">${esc(from?.label ?? "your phone")}</strong></p><button class="plain" data-act="places">Change</button></div>
@@ -178,6 +180,8 @@ function mountainsScreen() {
       <button class="plain" data-act="phone">Use my phone's location</button></div>
     <label class="field"><span>Max drive <output id="hours">${hours(s.maxHours)}</output></span>
       <input id="max" type="range" min="0.5" max="8" step="0.5" value="${s.maxHours}"></label>
+    <label class="check"><input type="checkbox" id="on-pass" ${canFilter ? "" : "disabled"} ${canFilter && !s.showOffPass ? "checked" : ""}> Only show mountains on my pass</label>
+    ${canFilter || s.passId === "none" ? "" : '<p class="soft">Not available yet. The mountains on this pass have not been verified.</p>'}
     <div id="rows" aria-live="polite"></div>`;
   if (list) showRows();
   loadList();
@@ -270,7 +274,6 @@ async function settingsScreen() {
       : ["none", "single"].includes(s.passId) ? "" : '<p class="notice">Coverage for this pass is not verified yet. Every mountain in range is shown and can send alerts.</p>'}
     ${s.passId === "single" ? `<p>Mountain: <strong>${esc(app.singleMountain ?? "not picked")}</strong></p><form id="single" class="row"><input name="q" type="search" placeholder="Mountain name" aria-label="Mountain name" required><button>Find</button></form><div id="single-results"></div>` : ""}
     ${app.dayLimits.length ? `<details><summary>Days used at limited resorts</summary>${app.dayLimits.map((d) => `<label class="split field"><span>${esc(d.name)} <span class="soft">of ${d.days}</span></span><input class="days-used" data-days="${esc(d.key)}" type="number" inputmode="numeric" min="0" max="${d.days}" value="${s.daysUsed[d.key] ?? 0}"></label>`).join("")}</details>` : ""}
-    <label class="check"><input type="checkbox" data-set="showOffPass" ${s.showOffPass ? "checked" : ""}> Show mountains not on my pass</label>
 
     <h2>Snow alerts</h2>
     ${on ? '<p class="good">This phone gets alerts, at any hour.</p><button data-act="push-test">Send a test alert</button>'
@@ -314,7 +317,7 @@ async function pushOn() {
 const actions = {
   places: () => ($("#places").hidden ? openPlaces() : ($("#places").hidden = true)),
   phone: () => { from = null; list = null; render(); },
-  "show-off": async () => { await save("/settings", { showOffPass: true }); showRows(); },
+  "show-off": async () => { await save("/settings", { showOffPass: true }); $("#on-pass").checked = false; showRows(); },
   raise: async (b) => { await save("/settings", { maxHours: Number(b.dataset.hours) }); render(); },
   place: async (b) => {
     from = { lat: Number(b.dataset.lat), lon: Number(b.dataset.lon), label: b.dataset.label, source: "place" };
@@ -410,6 +413,9 @@ document.addEventListener("change", (e) => {
     if (t.id === "max") {
       await save("/settings", { maxHours: Number(t.value) });
       await loadList();
+    } else if (t.id === "on-pass") {
+      await save("/settings", { showOffPass: !t.checked }).catch((err) => { t.checked = !t.checked; throw err; });
+      showRows();
     } else if (t.dataset.card) {
       await save("/settings", { cards: [...document.querySelectorAll("[data-card]:checked")].map((x) => x.dataset.card) }, "Saved");
     } else if (t.dataset.days) {
